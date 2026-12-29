@@ -1,4 +1,3 @@
-
 name: Build AGRICULTURE AI Android APK
 
 on:
@@ -37,7 +36,7 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: android
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug --no-daemon --stacktrace --info
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
