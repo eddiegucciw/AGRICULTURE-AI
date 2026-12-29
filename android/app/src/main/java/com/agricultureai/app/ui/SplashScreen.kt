@@ -1,4 +1,3 @@
- 
 package com.agricultureai.app.ui
 
 import androidx.compose.animation.core.Animatable
@@ -19,9 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -42,14 +41,14 @@ fun SplashScreen(
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 0.88f,
-            animationSpec = tween(1500)
+            animationSpec = tween(durationMillis = 1500)
         )
 
         delay(250)
 
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(350)
+            animationSpec = tween(durationMillis = 350)
         )
 
         delay(120)
@@ -61,40 +60,58 @@ fun SplashScreen(
             .fillMaxSize()
             .background(Forest)
     ) {
+        // Original AGRICULTURE AI loading artwork.
         Image(
             painter = painterResource(
                 id = R.drawable.agriculture_ai_splash
             ),
-            contentDescription = "AGRICULTURE AI",
+            contentDescription = "AGRICULTURE AI loading screen",
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
 
-        // Animated fill for the empty progress track.
+        // Progress bar aligned with the empty track
+        // beneath the Initializing Agriculture AI text.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.72f)
-                .padding(bottom = maxHeight * 0.105f)
+                .fillMaxWidth(0.79f)
+                .padding(
+                    bottom = maxHeight * 0.207f
+                )
                 .height(8.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color(0xAA18251B))
+                .background(Color.Transparent)
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier.fillMaxSize()
+            ) {
                 val barWidth = size.width * progress.value
 
                 if (barWidth > 0f) {
                     drawRoundRect(
                         color = NeonGreen,
-                        size = Size(barWidth, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f)
+                        size = Size(
+                            barWidth,
+                            size.height
+                        ),
+                        cornerRadius = CornerRadius(
+                            size.height / 2f
+                        )
                     )
 
                     drawRoundRect(
                         color = Gold.copy(alpha = 0.75f),
-                        size = Size(barWidth, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f),
-                        style = Stroke(width = 1.dp.toPx())
+                        size = Size(
+                            barWidth,
+                            size.height
+                        ),
+                        cornerRadius = CornerRadius(
+                            size.height / 2f
+                        ),
+                        style = Stroke(
+                            width = 1.dp.toPx()
+                        )
                     )
                 }
             }
