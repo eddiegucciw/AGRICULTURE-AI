@@ -1,9 +1,12 @@
+import logging
 import os
+
 import httpx
 
 from app.schemas import ChatRequest, ChatResponse
 from app.services.agricultural_knowledge import get_agricultural_context
 
+logger = logging.getLogger("agriculture_ai")
 
 SYSTEM_PROMPT = """
 You are AGRICULTURE AI, an intelligent agricultural assistant.
@@ -43,12 +46,13 @@ evidence-aware agricultural intelligence.
 
 
 async def answer_question(request: ChatRequest) -> ChatResponse:
-
     base_url = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
     api_key = os.getenv("LLM_API_KEY", "").strip()
     model = os.getenv("LLM_MODEL", "").strip()
 
     if not all([base_url, api_key, model]):
+        logger.error("AI provider configuration is incomplete.")
+
         return ChatResponse(
             answer=(
                 "AGRICULTURE AI is not yet connected to its live "
@@ -96,7 +100,22 @@ async def answer_question(request: ChatRequest) -> ChatResponse:
             json=payload
         )
 
-        response.raise_for_status()
+        if not response.is_success:
+            error_body = response.text[:1200]
+
+            # Never allow the secret to appear in diagnostic logs.
+            if api_key:
+                error_body = error_body.replace(api_key, "[REDACTED]")
+
+            logger.error(
+                "AI provider rejected the request. "
+                "HTTP status: %s. Response: %s",
+                response.status_code,
+                error_body
+            )
+
+            response.raise_for_status()
+
         data = response.json()
 
     answer = data["choices"][0]["message"]["content"]
