@@ -1,13 +1,16 @@
+
 name: Build AGRICULTURE AI Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
     paths:
       - "android/**"
       - "assets/**"
+      - "backed/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
