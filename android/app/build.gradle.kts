@@ -11,7 +11,6 @@ val generatedAgricultureRes =
     layout.buildDirectory.dir("generated/agricultureAiRes")
 
 val prepareAgricultureAiImages by tasks.registering(Copy::class) {
-
     val imageAssets = rootProject.projectDir.resolve("../assets")
 
     from(imageAssets.resolve("icon.png")) {
@@ -22,11 +21,9 @@ val prepareAgricultureAiImages by tasks.registering(Copy::class) {
         rename { "agriculture_ai_splash.png" }
     }
 
-    into(
-        generatedAgricultureRes.map {
-            it.dir("drawable-nodpi")
-        }
-    )
+    into(generatedAgricultureRes.map {
+        it.dir("drawable-nodpi")
+    })
 }
 
 android {
@@ -43,7 +40,7 @@ android {
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"http://10.0.2.2:8000/\""
+            "\"https://agriculture-ai-api.onrender.com/\""
         )
     }
 
