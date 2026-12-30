@@ -29,7 +29,38 @@ import com.agricultureai.app.R
 import com.agricultureai.app.ui.theme.Forest
 import com.agricultureai.app.ui.theme.Gold
 import com.agricultureai.app.ui.theme.NeonGreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+private const val HEALTH_URL =
+    "https://agriculture-ai-api.onrender.com/health"
+
+private val healthClient = OkHttpClient.Builder()
+    .connectTimeout(12, TimeUnit.SECONDS)
+    .readTimeout(12, TimeUnit.SECONDS)
+    .callTimeout(15, TimeUnit.SECONDS)
+    .build()
+
+private suspend fun isBackendHealthy(): Boolean =
+    withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(HEALTH_URL)
+            .get()
+            .build()
+
+        try {
+            healthClient.newCall(request).execute().use { response ->
+                response.isSuccessful
+            }
+        } catch (_: IOException) {
+            false
+        }
+    }
 
 @Composable
 fun SplashScreen(
@@ -44,11 +75,19 @@ fun SplashScreen(
             animationSpec = tween(durationMillis = 1500)
         )
 
-        delay(250)
+        var backendReady = false
+
+        while (!backendReady) {
+            backendReady = isBackendHealthy()
+
+            if (!backendReady) {
+                delay(2500)
+            }
+        }
 
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 350)
+            animationSpec = tween(durationMillis = 500)
         )
 
         delay(120)
@@ -60,7 +99,6 @@ fun SplashScreen(
             .fillMaxSize()
             .background(Forest)
     ) {
-        // Original AGRICULTURE AI loading artwork.
         Image(
             painter = painterResource(
                 id = R.drawable.agriculture_ai_splash
@@ -70,48 +108,30 @@ fun SplashScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Progress bar aligned with the empty track
-        // beneath the Initializing Agriculture AI text.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(0.79f)
-                .padding(
-                    bottom = maxHeight * 0.207f
-                )
+                .padding(bottom = maxHeight * 0.207f)
                 .height(8.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Color.Transparent)
         ) {
-            Canvas(
-                modifier = Modifier.fillMaxSize()
-            ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val barWidth = size.width * progress.value
 
                 if (barWidth > 0f) {
                     drawRoundRect(
                         color = NeonGreen,
-                        size = Size(
-                            barWidth,
-                            size.height
-                        ),
-                        cornerRadius = CornerRadius(
-                            size.height / 2f
-                        )
+                        size = Size(barWidth, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f)
                     )
 
                     drawRoundRect(
                         color = Gold.copy(alpha = 0.75f),
-                        size = Size(
-                            barWidth,
-                            size.height
-                        ),
-                        cornerRadius = CornerRadius(
-                            size.height / 2f
-                        ),
-                        style = Stroke(
-                            width = 1.dp.toPx()
-                        )
+                        size = Size(barWidth, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
             }
