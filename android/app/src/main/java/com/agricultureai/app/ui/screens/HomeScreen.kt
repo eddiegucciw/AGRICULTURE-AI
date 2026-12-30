@@ -1,7 +1,6 @@
-
 package com.agricultureai.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,16 +21,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.agricultureai.app.R
 import com.agricultureai.app.ui.theme.*
 
 private val GoldAccent = Color(0xFFFFC83D)
-private val DarkBackground = Color(0xFF06120B)
-private val DashboardCard = Color(0xFF0B1D13)
+private val DeepBlack = Color(0xFF020A06)
+private val Glass = Color(0xD9081A10)
+private val GlassLight = Color(0xB9132B1B)
 
 @Composable
 fun HomeScreen(
@@ -37,729 +41,250 @@ fun HomeScreen(
     onExplore: () -> Unit,
     onFarm: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
+    Box(modifier = Modifier.fillMaxSize().background(DeepBlack)) {
+        Image(
+            painter = painterResource(R.drawable.dashboard_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF06140D),
-                        Forest,
-                        Color(0xFF030B07)
-                    )
+                    0f to Color(0xB8000905),
+                    0.28f to Color(0xC9000B06),
+                    0.62f to Color(0xE6000B06),
+                    1f to Color(0xF5000804)
                 )
             )
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 20.dp)
-    ) {
-        HomeTopBar()
-
-        Spacer(Modifier.height(15.dp))
-
-        WelcomePanel()
-
-        Spacer(Modifier.height(14.dp))
-
-        AskAiBar(onAI)
-
-        Spacer(Modifier.height(18.dp))
-
-        QuickActions(
-            onAI = onAI,
-            onExplore = onExplore,
-            onFarm = onFarm
         )
-
-        Spacer(Modifier.height(20.dp))
-
-        WeatherPanel(onExplore)
-
-        Spacer(Modifier.height(22.dp))
-
-        SectionHeading(
-            title = "Explore Intelligence",
-            action = "View All",
-            onClick = onExplore
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        IntelligenceGrid(
-            onExplore = onExplore,
-            onFarm = onFarm
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        MarketAndAcademy(onExplore)
-
-        Spacer(Modifier.height(20.dp))
-
-        Text(
-            text = "INTELLIGENCE FOR A GREENER TOMORROW",
-            color = GoldAccent,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            textAlign = TextAlign.Center
-        )
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(bottom = 18.dp)
+        ) {
+            HomeTopBar()
+            Spacer(Modifier.height(8.dp))
+            WelcomeHero(onAI)
+            Spacer(Modifier.height(14.dp))
+            QuickActions(onAI, onExplore, onFarm)
+            Spacer(Modifier.height(14.dp))
+            WeatherPanel(onExplore)
+            Spacer(Modifier.height(18.dp))
+            SectionHeading("Explore Intelligence", "View All", onExplore)
+            Spacer(Modifier.height(10.dp))
+            IntelligenceGrid(onExplore, onFarm)
+            Spacer(Modifier.height(16.dp))
+            MarketAndAcademy(onExplore)
+            Spacer(Modifier.height(18.dp))
+        }
     }
 }
 
 @Composable
 private fun HomeTopBar() {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .size(49.dp)
-                .clip(RoundedCornerShape(15.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF173F22),
-                            DarkBackground
-                        )
-                    )
-                )
-                .border(
-                    1.dp,
-                    NeonGreen.copy(alpha = 0.65f),
-                    RoundedCornerShape(15.dp)
-                ),
+            Modifier.size(53.dp).clip(RoundedCornerShape(17.dp))
+                .background(GlassLight).border(1.4.dp, NeonGreen.copy(.75f), RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.Spa,
-                contentDescription = "Agriculture AI",
-                tint = NeonGreen,
-                modifier = Modifier.size(31.dp)
-            )
+            Icon(Icons.Default.Spa, null, tint = NeonGreen, modifier = Modifier.size(36.dp))
         }
-
-        Spacer(Modifier.width(11.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "AGRICULTURE",
-                    color = PrimaryText,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-
+                Text("AGRICULTURE", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(4.dp))
-
-                Text(
-                    "AI",
-                    color = NeonGreen,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Text("AI", color = NeonGreen, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
-
-            Text(
-                "Intelligence for a greener tomorrow",
-                color = SecondaryText,
-                fontSize = 10.sp
-            )
+            Text("Intelligence for a greener tomorrow", color = SecondaryText, fontSize = 10.sp)
         }
-
-        Icon(
-            Icons.Default.NotificationsNone,
-            contentDescription = "Notifications",
-            tint = PrimaryText,
-            modifier = Modifier
-                .padding(horizontal = 10.dp)
-                .size(25.dp)
-        )
-
+        Icon(Icons.Default.NotificationsNone, "Notifications", tint = PrimaryText, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(13.dp))
         Box(
-            modifier = Modifier
-                .size(39.dp)
-                .clip(CircleShape)
-                .background(ElevatedGreen)
-                .border(1.5.dp, NeonGreen, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Person,
-                contentDescription = "Profile",
-                tint = NeonGreen,
-                modifier = Modifier.size(23.dp)
-            )
+            Modifier.size(42.dp).clip(CircleShape).background(GlassLight)
+                .border(2.dp, NeonGreen, CircleShape), contentAlignment = Alignment.Center
+        ) { Icon(Icons.Default.Person, "Profile", tint = NeonGreen, modifier = Modifier.size(25.dp)) }
+    }
+}
+
+@Composable
+private fun WelcomeHero(onAI: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 15.dp).height(252.dp)
+            .clip(RoundedCornerShape(25.dp)).border(1.2.dp, NeonGreen.copy(.7f), RoundedCornerShape(25.dp))
+    ) {
+        Image(
+            painter = painterResource(R.drawable.dashboard_background),
+            contentDescription = "Sunrise over green farmland",
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xD9001009), Color(0x63000A05), Color(0xD9000A05)))
+        ))
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Row(
+                    Modifier.clip(CircleShape).background(Color(0xA51A4328))
+                        .border(1.dp, GoldAccent.copy(.55f), CircleShape).padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Star, null, tint = GoldAccent, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("YOUR AGRICULTURAL INTELLIGENCE", color = Color(0xFFFFE17B), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(13.dp))
+                Text("Good day, Farmer! 🌱", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("What would you like to explore today?", color = Color(0xFFE0EBDD), fontSize = 13.sp)
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(Color(0xD9001009))
+                    .border(1.5.dp, NeonGreen, RoundedCornerShape(50.dp)).clickable(onClick = onAI)
+                    .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.AutoAwesome, null, tint = NeonGreen, modifier = Modifier.size(25.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Ask Agriculture AI anything...", color = PrimaryText, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Box(Modifier.size(40.dp).clip(CircleShape).background(NeonGreen), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ArrowForward, "Open AI assistant", tint = DeepBlack)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun WelcomePanel() {
+private fun QuickActions(onAI: () -> Unit, onExplore: () -> Unit, onFarm: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickAction("Scan Crop", Icons.Default.CameraAlt, Modifier.weight(1f), onAI)
+        QuickAction("Weather", Icons.Default.WbSunny, Modifier.weight(1f), onExplore, GoldAccent)
+        QuickAction("My Farm", Icons.Default.Home, Modifier.weight(1f), onFarm)
+        QuickAction("Market Prices", Icons.Default.ShowChart, Modifier.weight(1f), onExplore)
+    }
+}
+
+@Composable
+private fun QuickAction(title: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit, tint: Color = NeonGreen) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(23.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF173D25),
-                        Color(0xFF0B2115),
-                        Color(0xFF07150D)
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                NeonGreen.copy(alpha = 0.65f),
-                RoundedCornerShape(23.dp)
-            )
-            .padding(17.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        modifier.height(91.dp).clip(RoundedCornerShape(16.dp)).background(GlassLight)
+            .border(1.dp, Color(0xFF397451), RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(GoldAccent.copy(alpha = 0.12f))
-                .border(
-                    1.dp,
-                    GoldAccent.copy(alpha = 0.45f),
-                    CircleShape
-                )
-                .padding(horizontal = 11.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Star,
-                contentDescription = null,
-                tint = GoldAccent,
-                modifier = Modifier.size(15.dp)
-            )
-
-            Spacer(Modifier.width(6.dp))
-
-            Text(
-                "YOUR AGRICULTURAL INTELLIGENCE",
-                color = GoldAccent,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Text(
-            "Welcome, Farmer! 🌱",
-            color = PrimaryText,
-            fontSize = 25.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        Text(
-            "What would you like to explore today?",
-            color = SecondaryText,
-            fontSize = 14.sp
-        )
-
-        Text(
-            "GROW  •  INNOVATE  •  THRIVE",
-            color = NeonGreen,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.End
-        )
-    }
-}
-
-@Composable
-private fun AskAiBar(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(50.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF102B1A),
-                        Color(0xFF07150D)
-                    )
-                )
-            )
-            .border(
-                1.5.dp,
-                NeonGreen,
-                RoundedCornerShape(50.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Default.AutoAwesome,
-            contentDescription = null,
-            tint = NeonGreen,
-            modifier = Modifier.size(25.dp)
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        Text(
-            "Ask Agriculture AI anything...",
-            color = PrimaryText,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(1f)
-        )
-
-        Box(
-            modifier = Modifier
-                .size(39.dp)
-                .clip(CircleShape)
-                .background(NeonGreen),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.ArrowForward,
-                contentDescription = "Open AI assistant",
-                tint = DarkBackground
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickActions(
-    onAI: () -> Unit,
-    onExplore: () -> Unit,
-    onFarm: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 13.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        QuickAction(
-            "Scan Crop",
-            Icons.Default.CameraAlt,
-            Modifier.weight(1f),
-            onAI
-        )
-
-        QuickAction(
-            "Weather",
-            Icons.Default.WbSunny,
-            Modifier.weight(1f),
-            onExplore
-        )
-
-        QuickAction(
-            "My Farm",
-            Icons.Default.Home,
-            Modifier.weight(1f),
-            onFarm
-        )
-
-        QuickAction(
-            "Market",
-            Icons.Default.ShowChart,
-            Modifier.weight(1f),
-            onExplore
-        )
-    }
-}
-
-@Composable
-private fun QuickAction(
-    title: String,
-    icon: ImageVector,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .height(103.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF142B1B),
-                        Color(0xFF08150E)
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                GreenBorder,
-                RoundedCornerShape(17.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = title,
-            tint = if (title == "Weather") GoldAccent else NeonGreen,
-            modifier = Modifier.size(29.dp)
-        )
-
-        Spacer(Modifier.height(9.dp))
-
-        Text(
-            title,
-            color = PrimaryText,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Icon(icon, null, tint = tint, modifier = Modifier.size(29.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun WeatherPanel(onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF173A22),
-                        Color(0xFF0B2115),
-                        Color(0xFF07150D)
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                NeonGreen.copy(alpha = 0.7f),
-                RoundedCornerShape(20.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(15.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.WbCloudy,
-                contentDescription = null,
-                tint = GoldAccent,
-                modifier = Modifier.size(43.dp)
-            )
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Weather Insights",
-                    color = PrimaryText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-
-                Text(
-                    "Local forecast and farm conditions",
-                    color = SecondaryText,
-                    fontSize = 10.sp
-                )
-            }
-
-            Icon(
-                Icons.Default.ArrowForward,
-                contentDescription = null,
-                tint = NeonGreen
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        HorizontalDivider(
-            color = GreenBorder.copy(alpha = 0.8f)
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            "Connect to live weather",
-            color = NeonGreen,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-
-        Text(
-            "Get rainfall, temperature and wind information for your farming location.",
-            color = SecondaryText,
-            fontSize = 11.sp,
-            lineHeight = 16.sp
-        )
-    }
-}
-
-@Composable
-private fun SectionHeading(
-    title: String,
-    action: String,
-    onClick: () -> Unit
-) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 15.dp).clip(RoundedCornerShape(20.dp))
+            .background(Glass).border(1.2.dp, NeonGreen.copy(.65f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            Icons.Default.Spa,
-            contentDescription = null,
-            tint = NeonGreen,
-            modifier = Modifier.size(25.dp)
-        )
-
-        Spacer(Modifier.width(9.dp))
-
-        Text(
-            title,
-            color = PrimaryText,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
-
-        TextButton(onClick = onClick) {
-            Text(
-                action,
-                color = NeonGreen,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Icon(
-                Icons.Default.ArrowForward,
-                contentDescription = null,
-                tint = NeonGreen,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun IntelligenceGrid(
-    onExplore: () -> Unit,
-    onFarm: () -> Unit
-) {
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IntelligenceCard(
-                "Crop Intelligence",
-                "Plants, pests & diseases",
-                Icons.Default.Grass,
-                Modifier.weight(1f),
-                onExplore
-            )
-
-            IntelligenceCard(
-                "Livestock",
-                "Animals & health",
-                Icons.Default.Pets,
-                Modifier.weight(1f),
-                onExplore
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IntelligenceCard(
-                "Soil Intelligence",
-                "Soil & nutrients",
-                Icons.Default.WaterDrop,
-                Modifier.weight(1f),
-                onExplore
-            )
-
-            IntelligenceCard(
-                "Poultry",
-                "Flock management",
-                Icons.Default.Egg,
-                Modifier.weight(1f),
-                onExplore
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IntelligenceCard(
-                "Aquaculture",
-                "Fish farming",
-                Icons.Default.SetMeal,
-                Modifier.weight(1f),
-                onExplore
-            )
-
-            IntelligenceCard(
-                "Farm Management",
-                "Plan & track tasks",
-                Icons.Default.Agriculture,
-                Modifier.weight(1f),
-                onFarm
-            )
-        }
-    }
-}
-
-@Composable
-private fun IntelligenceCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .height(145.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF173321),
-                        DashboardCard,
-                        Color(0xFF07130C)
-                    )
-                )
-            )
-            .border(
-                1.dp,
-                GreenBorder,
-                RoundedCornerShape(17.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Box(
-            modifier = Modifier
-                .size(39.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(NeonGreen.copy(alpha = 0.10f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = NeonGreen,
-                modifier = Modifier.size(25.dp)
-            )
-        }
-
-        Column {
-            Text(
-                title,
-                color = PrimaryText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2
-            )
-
+        Icon(Icons.Default.WbCloudy, null, tint = GoldAccent, modifier = Modifier.size(43.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Weather Insights", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(3.dp))
+            Text("Live local forecast", color = SecondaryText, fontSize = 10.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("Connect to live weather", color = NeonGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Temperature, rainfall and wind for your farm location.", color = SecondaryText, fontSize = 9.sp, lineHeight = 13.sp)
+        }
+        Icon(Icons.Default.ArrowForward, null, tint = NeonGreen, modifier = Modifier.size(24.dp))
+    }
+}
 
-            Text(
-                subtitle,
-                color = SecondaryText,
-                fontSize = 9.sp,
-                maxLines = 2
-            )
+@Composable
+private fun SectionHeading(title: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Spa, null, tint = NeonGreen, modifier = Modifier.size(27.dp))
+        Spacer(Modifier.width(9.dp))
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text(action, color = NeonGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.ArrowForward, null, tint = NeonGreen, modifier = Modifier.size(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun IntelligenceGrid(onExplore: () -> Unit, onFarm: () -> Unit) {
+    Column(Modifier.padding(horizontal = 15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            IntelligenceCard("Crop Intelligence", "Plants, pests & diseases", R.drawable.intelligence_crop, Modifier.weight(1f), onExplore)
+            IntelligenceCard("Livestock Intelligence", "Animals & health", R.drawable.intelligence_livestock, Modifier.weight(1f), onExplore)
+            IntelligenceCard("Soil Intelligence", "Soil & nutrients", R.drawable.intelligence_soil, Modifier.weight(1f), onExplore)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            IntelligenceCard("Poultry Intelligence", "Flock management", R.drawable.intelligence_poultry, Modifier.weight(1f), onExplore)
+            IntelligenceCard("Aquaculture Intelligence", "Fish farming", R.drawable.intelligence_aquaculture, Modifier.weight(1f), onExplore)
+            IntelligenceCard("Farm Management", "Plan & track tasks", R.drawable.intelligence_farm_management, Modifier.weight(1f), onFarm)
+        }
+    }
+}
+
+@Composable
+private fun IntelligenceCard(title: String, subtitle: String, image: Int, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(156.dp).clip(RoundedCornerShape(15.dp)).border(1.dp, Color(0xFF427B55), RoundedCornerShape(15.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Image(painterResource(image), contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x33000A04), Color(0xF0000905)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(9.dp)) {
+            Text(title, color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = Color(0xFFE0E9DF), fontSize = 8.sp, lineHeight = 10.sp, maxLines = 2)
+        }
+        Box(Modifier.align(Alignment.BottomEnd).padding(7.dp).size(24.dp).clip(CircleShape)
+            .background(NeonGreen).border(1.dp, Color.White.copy(.35f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.ArrowForward, null, tint = DeepBlack, modifier = Modifier.size(15.dp))
         }
     }
 }
 
 @Composable
 private fun MarketAndAcademy(onExplore: () -> Unit) {
-    Row(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        FeaturePanel(
-            title = "Market Insights",
-            subtitle = "Commodity prices and trends",
-            icon = Icons.Default.TrendingUp,
-            accent = GoldAccent,
-            modifier = Modifier.weight(1f),
-            onClick = onExplore
-        )
-
-        FeaturePanel(
-            title = "Agri Academy",
-            subtitle = "Learn and grow",
-            icon = Icons.Default.School,
-            accent = Color(0xFFB66CFF),
-            modifier = Modifier.weight(1f),
-            onClick = onExplore
-        )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        FeaturePanel("Market Insights", "Market data connection", Icons.Default.TrendingUp, GoldAccent,
+            R.drawable.intelligence_crop, Modifier.weight(1f), onExplore)
+        FeaturePanel("Agri Academy", "Learn and grow", Icons.Default.School, Color(0xFFC36BFF),
+            R.drawable.intelligence_soil, Modifier.weight(1f), onExplore)
     }
 }
 
 @Composable
-private fun FeaturePanel(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    accent: Color,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
+private fun FeaturePanel(title: String, subtitle: String, icon: ImageVector, accent: Color, image: Int, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier = modifier
-            .height(145.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(DashboardCard)
-            .border(
-                1.dp,
-                accent.copy(alpha = 0.55f),
-                RoundedCornerShape(17.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
+        modifier.height(132.dp).clip(RoundedCornerShape(16.dp)).background(Glass)
+            .border(1.dp, accent.copy(.55f), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(27.dp)
-        )
-
-        Column {
-            Text(
-                title,
-                color = PrimaryText,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                subtitle,
-                color = SecondaryText,
-                fontSize = 10.sp
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-
-        Text(
-            "Explore  →",
-            color = accent,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(image), null, contentScale = ContentScale.Crop,
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(9.dp)))
+            Spacer(Modifier.width(7.dp))
+            Column(Modifier.weight(1f)) {
+                Text(subtitle, color = SecondaryText, fontSize = 9.sp, lineHeight = 12.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("Explore →", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
