@@ -8,6 +8,7 @@
         android:label="AGRICULTURE AI"
         android:roundIcon="@drawable/agriculture_ai_icon"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
