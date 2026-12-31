@@ -9,7 +9,6 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 
 data class ChatTurn(val role: String, val content: String)
-
 data class ChatRequest(
     val message: String,
     val countryCode: String = "KE",
@@ -20,13 +19,7 @@ data class ChatRequest(
     val longitude: Double? = null,
     val location: String? = null
 )
-
-data class ChatResponse(
-    val answer: String,
-    val mode: String,
-    val disclaimer: String
-)
-
+data class ChatResponse(val answer: String, val mode: String, val disclaimer: String)
 data class WeatherResponse(
     val location: String,
     val temperature_c: Double,
@@ -38,24 +31,13 @@ data class WeatherResponse(
     val observed_at: String,
     val source: String
 )
-
-data class MarketStatusResponse(
-    val available: Boolean,
-    val source: String?,
-    val message: String
-)
-
+data class MarketStatusResponse(val available: Boolean, val source: String?, val message: String)
 data class ImageAnalysisRequest(
     val image_base64: String,
     val mime_type: String,
     val question: String = "Assess this agricultural image carefully."
 )
-
-data class ImageAnalysisResponse(
-    val answer: String,
-    val mode: String,
-    val disclaimer: String
-)
+data class ImageAnalysisResponse(val answer: String, val mode: String, val disclaimer: String)
 
 interface AssistantApi {
     @POST("v1/chat")
@@ -82,8 +64,5 @@ object ApiProvider {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }
-
-    val assistant: AssistantApi by lazy {
-        retrofit.create(AssistantApi::class.java)
-    }
+    val assistant: AssistantApi by lazy { retrofit.create(AssistantApi::class.java) }
 }
