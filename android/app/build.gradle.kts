@@ -18,6 +18,7 @@ val prepareAgricultureAiImages by tasks.registering(Copy::class) {
         rename { "agriculture_ai_splash.png" }
     }
     from(imageAssets.resolve("dashboard_background.png"))
+    from(imageAssets.resolve("ai_assistant_background.png"))
     from(imageAssets.resolve("intelligence_crop.jpg"))
     from(imageAssets.resolve("intelligence_livestock.jpg"))
     from(imageAssets.resolve("intelligence_soil.jpg"))
