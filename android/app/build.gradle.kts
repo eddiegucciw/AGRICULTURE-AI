@@ -10,13 +10,8 @@ val generatedAgricultureRes = layout.buildDirectory.dir("generated/agricultureAi
 
 val prepareAgricultureAiImages by tasks.registering(Copy::class) {
     val imageAssets = rootProject.projectDir.resolve("../assets")
-
-    from(imageAssets.resolve("icon.png")) {
-        rename { "agriculture_ai_icon.png" }
-    }
-    from(imageAssets.resolve("loadpage.png")) {
-        rename { "agriculture_ai_splash.png" }
-    }
+    from(imageAssets.resolve("icon.png")) { rename { "agriculture_ai_icon.png" } }
+    from(imageAssets.resolve("loadpage.png")) { rename { "agriculture_ai_splash.png" } }
     from(imageAssets.resolve("dashboard_background.png"))
     from(imageAssets.resolve("ai_assistant_background.png"))
     from(imageAssets.resolve("intelligence_crop.jpg"))
@@ -25,7 +20,6 @@ val prepareAgricultureAiImages by tasks.registering(Copy::class) {
     from(imageAssets.resolve("intelligence_poultry.jpg"))
     from(imageAssets.resolve("intelligence_aquaculture.jpg"))
     from(imageAssets.resolve("intelligence_farm_management.jpg"))
-
     into(generatedAgricultureRes.map { it.dir("drawable-nodpi") })
 }
 
@@ -37,9 +31,8 @@ android {
         applicationId = "com.agricultureai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
-
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField(
             "String",
             "API_BASE_URL",
@@ -48,7 +41,6 @@ android {
     }
 
     sourceSets.getByName("main").res.srcDir(generatedAgricultureRes)
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -58,7 +50,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
     kotlinOptions { jvmTarget = "17" }
 }
 
@@ -72,6 +63,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.7")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
