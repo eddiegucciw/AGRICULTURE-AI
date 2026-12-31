@@ -2,7 +2,6 @@ package com.agricultureai.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,66 +17,90 @@ import androidx.compose.ui.unit.sp
 import com.agricultureai.app.ui.screens.*
 import com.agricultureai.app.ui.theme.*
 
-private enum class Destination(val label: String, val icon: ImageVector) {
+private enum class MainTab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Default.Home),
     AI("AI", Icons.Default.Psychology),
     Explore("Explore", Icons.Default.Explore),
-    Farm("My Farm", Icons.Default.Assignment),
+    Farm("My Farm", Icons.Default.Agriculture),
     Profile("Profile", Icons.Default.Person)
+}
+
+private sealed interface AppPage {
+    data object Main : AppPage
+    data object Weather : AppPage
+    data object Voice : AppPage
+    data class Intelligence(val topic: String) : AppPage
 }
 
 @Composable
 fun AgricultureApp() {
-    var selected by remember { mutableStateOf(Destination.Home) }
+    var tab by remember { mutableStateOf(MainTab.Home) }
+    var page by remember { mutableStateOf<AppPage>(AppPage.Main) }
+    var previousPage by remember { mutableStateOf<AppPage>(AppPage.Main) }
+
+    fun open(target: AppPage) {
+        previousPage = page
+        page = target
+    }
+    fun back() { page = previousPage }
 
     Scaffold(
         containerColor = Forest,
         bottomBar = {
-            NavigationBar(
-                modifier = Modifier.fillMaxWidth().border(
-                    BorderStroke(1.dp, GreenBorder.copy(alpha = 0.55f)),
-                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                ),
-                containerColor = Color(0xFF050E09),
-                tonalElevation = 0.dp
-            ) {
-                Destination.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = selected == item,
-                        onClick = { selected = item },
-                        icon = { Icon(item.icon, item.label, modifier = Modifier.size(23.dp)) },
-                        label = {
-                            Text(item.label, fontSize = 10.sp,
-                                fontWeight = if (selected == item) FontWeight.Bold else FontWeight.Normal)
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = NeonGreen,
-                            selectedTextColor = NeonGreen,
-                            indicatorColor = Color(0xFF15351F),
-                            unselectedIconColor = SecondaryText,
-                            unselectedTextColor = SecondaryText
+            if (page == AppPage.Main) {
+                NavigationBar(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color(0xFF050E09),
+                    tonalElevation = 0.dp
+                ) {
+                    MainTab.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            icon = { Icon(item.icon, item.label) },
+                            label = { Text(item.label, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = NeonGreen,
+                                selectedTextColor = NeonGreen,
+                                indicatorColor = Color(0xFF15351F),
+                                unselectedIconColor = SecondaryText,
+                                unselectedTextColor = SecondaryText
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
     ) { padding ->
-        Box(
-            Modifier.fillMaxSize().padding(padding).background(Forest)
-        ) {
-            when (selected) {
-                Destination.Home -> HomeScreen(
-                    onAI = { selected = Destination.AI },
-                    onExplore = { selected = Destination.Explore },
-                    onFarm = { selected = Destination.Farm },
-                    onProfile = { selected = Destination.Profile }
+        Box(Modifier.fillMaxSize().padding(if (page == AppPage.Main) padding else PaddingValues(0.dp))) {
+            when (val current = page) {
+                AppPage.Main -> when (tab) {
+                    MainTab.Home -> HomeScreen(
+                        onAI = { tab = MainTab.AI },
+                        onExplore = { tab = MainTab.Explore },
+                        onFarm = { tab = MainTab.Farm },
+                        onProfile = { tab = MainTab.Profile },
+                        onWeather = { open(AppPage.Weather) },
+                        onIntelligence = { open(AppPage.Intelligence(it)) }
+                    )
+                    MainTab.AI -> AssistantScreen(
+                        onOpenWeather = { open(AppPage.Weather) },
+                        onOpenVoice = { open(AppPage.Voice) }
+                    )
+                    MainTab.Explore -> FeatureScreens(
+                        onAskAI = { tab = MainTab.AI },
+                        onOpenTopic = { open(AppPage.Intelligence(it)) }
+                    )
+                    MainTab.Farm -> MyFarmScreen()
+                    MainTab.Profile -> ProfileScreen()
+                }
+                AppPage.Weather -> WeatherScreen(onBack = { back() })
+                AppPage.Voice -> VoiceAssistantScreen(onBack = { back() })
+                is AppPage.Intelligence -> IntelligenceDetailScreen(
+                    topic = current.topic,
+                    onBack = { back() },
+                    onAskAI = { tab = MainTab.AI; page = AppPage.Main }
                 )
-                Destination.AI -> AssistantScreen()
-                Destination.Explore -> FeatureScreens(
-                    onAskAI = { selected = Destination.AI }
-                )
-                Destination.Farm -> MyFarmScreen()
-                Destination.Profile -> ProfileScreen()
             }
         }
     }
