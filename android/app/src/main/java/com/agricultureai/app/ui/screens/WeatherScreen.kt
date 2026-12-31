@@ -29,7 +29,12 @@ import com.agricultureai.app.data.WeatherResponse
 import com.agricultureai.app.ui.theme.*
 import kotlinx.coroutines.launch
 
-private data class WeatherPlace(val name: String, val lat: Double, val lon: Double)
+private data class WeatherPlace(
+    val name: String,
+    val lat: Double,
+    val lon: Double
+)
+
 private val weatherPlaces = listOf(
     WeatherPlace("Nakuru, Kenya", -0.3031, 36.0800),
     WeatherPlace("Gilgil, Kenya", -0.4950, 36.3100),
@@ -43,21 +48,35 @@ private val weatherPlaces = listOf(
 fun WeatherScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selected by remember { mutableStateOf(weatherPlaces.first()) }
-    var weather by remember { mutableStateOf<WeatherResponse?>(null) }
+
+    var selected by remember {
+        mutableStateOf(weatherPlaces.first())
+    }
+
+    var weather by remember {
+        mutableStateOf<WeatherResponse?>(null)
+    }
+
     var loading by remember { mutableStateOf(false) }
     var locating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var locationStatus by remember { mutableStateOf("Selected location") }
+    var locationStatus by remember {
+        mutableStateOf("Selected location")
+    }
     var placeMenu by remember { mutableStateOf(false) }
 
     fun load(place: WeatherPlace) {
         loading = true
         error = null
+
         scope.launch {
             try {
-                weather = ApiProvider.assistant.weather(place.lat, place.lon, place.name)
-            } catch (_: Exception) {
+                weather = ApiProvider.assistant.weather(
+                    place.lat,
+                    place.lon,
+                    place.name
+                )
+            } catch (e: Exception) {
                 error = "Weather data couldn't be loaded. Check your connection and retry."
             } finally {
                 loading = false
@@ -65,89 +84,205 @@ fun WeatherScreen(onBack: () -> Unit) {
         }
     }
 
-    val locationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        if (result.values.any { it }) usePhoneLocation()
-        else error = "Location permission was declined. Choose a location manually."
-    }
-
-    fun usePhoneLocation() {
-        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!fine && !coarse) {
-            locationPermission.launch(arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            ))
-            return
-        }
+    // Obtain a fresh phone GPS fix.
+    // This function is declared before the permission launcher
+    // so that the callback can safely reference it.
+    fun fetchPhoneLocation() {
         locating = true
+        error = null
+
         scope.launch {
             try {
-                val fix = LocationProvider(context).currentLocation()
-                    ?: LocationProvider(context).lastKnownLocation()
+                val provider = LocationProvider(context)
+
+                val fix = provider.currentLocation()
+                    ?: provider.lastKnownLocation()
+
                 if (fix == null) {
                     error = "The phone couldn't obtain a location fix. Turn on Location and try again, or choose a location manually."
                 } else {
                     val phonePlace = WeatherPlace(
-                        "Phone location (±${fix.accuracyMeters?.toInt() ?: "?"} m)",
-                        fix.latitude, fix.longitude
+                        name = "Phone location (±${fix.accuracyMeters?.toInt() ?: "?"} m)",
+                        lat = fix.latitude,
+                        lon = fix.longitude
                     )
+
                     selected = phonePlace
                     locationStatus = "Using phone GPS"
                     load(phonePlace)
                 }
-            } catch (_: SecurityException) {
+            } catch (e: SecurityException) {
                 error = "Location permission is needed to use the phone's location."
+            } catch (e: Exception) {
+                error = "Unable to obtain your phone location. Please try again."
             } finally {
                 locating = false
             }
         }
     }
 
-    LaunchedEffect(Unit) { load(selected) }
+    // Runtime permission callback.
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF020A06))) {
-        Box(Modifier.fillMaxSize().background(
-            Brush.radialGradient(
-                colors = listOf(Color(0xFF103B23), Color(0xFF04150C), Color(0xFF020704)),
-                radius = 1200f
+        if (granted) {
+            fetchPhoneLocation()
+        } else {
+            error = "Location permission was declined. Choose a location manually."
+        }
+    }
+
+    // Check permission before attempting GPS.
+    fun requestPhoneLocation() {
+        val fine = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarse = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (fine || coarse) {
+            fetchPhoneLocation()
+        } else {
+            locationPermission.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
             )
-        ))
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        load(selected)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF020A06))
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF103B23),
+                            Color(0xFF04150C),
+                            Color(0xFF020704)
+                        ),
+                        radius = 1200f
+                    )
+                )
+        )
+
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 15.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+
+            // HEADER
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, "Back", tint = NeonGreen)
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Back",
+                        tint = NeonGreen
+                    )
                 }
+
                 Column(Modifier.weight(1f)) {
-                    Text("Weather & Climate", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Farm-focused weather intelligence", color = SecondaryText, fontSize = 11.sp)
+                    Text(
+                        "Weather & Climate",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
+                    Text(
+                        "Farm-focused weather intelligence",
+                        color = SecondaryText,
+                        fontSize = 11.sp
+                    )
                 }
-                IconButton(onClick = { load(selected) }, enabled = !loading) {
-                    Icon(Icons.Default.Refresh, "Refresh", tint = NeonGreen)
+
+                IconButton(
+                    onClick = { load(selected) },
+                    enabled = !loading
+                ) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = "Refresh weather",
+                        tint = NeonGreen
+                    )
                 }
             }
 
+            // CURRENT WEATHER
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xD90C2B1A)),
-                modifier = Modifier.fillMaxWidth().border(1.dp, NeonGreen.copy(.65f), RoundedCornerShape(22.dp))
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xD90C2B1A)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        NeonGreen.copy(alpha = 0.65f),
+                        RoundedCornerShape(22.dp)
+                    )
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box {
-                            OutlinedButton(onClick = { placeMenu = true }) {
-                                Icon(Icons.Default.LocationOn, null, tint = NeonGreen)
+                            OutlinedButton(
+                                onClick = { placeMenu = true }
+                            ) {
+                                Icon(
+                                    Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = NeonGreen
+                                )
+
                                 Spacer(Modifier.width(5.dp))
-                                Text(selected.name, color = Color.White, fontSize = 11.sp)
-                                Icon(Icons.Default.ArrowDropDown, null, tint = NeonGreen)
+
+                                Text(
+                                    selected.name,
+                                    color = Color.White,
+                                    fontSize = 11.sp
+                                )
+
+                                Icon(
+                                    Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = NeonGreen
+                                )
                             }
-                            DropdownMenu(expanded = placeMenu, onDismissRequest = { placeMenu = false }) {
+
+                            DropdownMenu(
+                                expanded = placeMenu,
+                                onDismissRequest = {
+                                    placeMenu = false
+                                }
+                            ) {
                                 weatherPlaces.forEach { place ->
                                     DropdownMenuItem(
                                         text = { Text(place.name) },
@@ -161,61 +296,206 @@ fun WeatherScreen(onBack: () -> Unit) {
                                 }
                             }
                         }
+
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { usePhoneLocation() }, enabled = !locating) {
-                            if (locating) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.MyLocation, null, tint = NeonGreen)
-                            Text("GPS", color = NeonGreen, fontSize = 11.sp)
+
+                        TextButton(
+                            onClick = { requestPhoneLocation() },
+                            enabled = !locating
+                        ) {
+                            if (locating) {
+                                CircularProgressIndicator(
+                                    Modifier.size(15.dp),
+                                    strokeWidth = 2.dp,
+                                    color = NeonGreen
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.MyLocation,
+                                    contentDescription = null,
+                                    tint = NeonGreen
+                                )
+                            }
+
+                            Text(
+                                "GPS",
+                                color = NeonGreen,
+                                fontSize = 11.sp
+                            )
                         }
                     }
-                    Text(locationStatus, color = SecondaryText, fontSize = 10.sp)
+
+                    Text(
+                        locationStatus,
+                        color = SecondaryText,
+                        fontSize = 10.sp
+                    )
+
                     when {
                         loading -> {
-                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = NeonGreen)
-                            Text("Retrieving current weather…", color = SecondaryText, fontSize = 12.sp)
+                            LinearProgressIndicator(
+                                Modifier.fillMaxWidth(),
+                                color = NeonGreen
+                            )
+
+                            Text(
+                                "Retrieving current weather…",
+                                color = SecondaryText,
+                                fontSize = 12.sp
+                            )
                         }
+
                         weather != null -> {
                             val data = weather!!
-                            Text("${data.temperature_c.toInt()}°C", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Feels like ${data.apparent_temperature_c.toInt()}°C", color = Color.White, fontSize = 13.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                MetricPill("Humidity", "${data.humidity_percent}%")
-                                MetricPill("Rain now", "${data.precipitation_mm} mm")
-                                MetricPill("Wind", "${data.wind_speed_kmh} km/h")
+
+                            Text(
+                                "${data.temperature_c.toInt()}°C",
+                                color = Color.White,
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+
+                            Text(
+                                "Feels like ${data.apparent_temperature_c.toInt()}°C",
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                MetricPill(
+                                    "Humidity",
+                                    "${data.humidity_percent}%"
+                                )
+
+                                MetricPill(
+                                    "Rain now",
+                                    "${data.precipitation_mm} mm"
+                                )
+
+                                MetricPill(
+                                    "Wind",
+                                    "${data.wind_speed_kmh} km/h"
+                                )
                             }
-                            Text("Weather code: ${data.weather_code}", color = SecondaryText, fontSize = 10.sp)
-                            Text("Observed ${data.observed_at} • Source: ${data.source}", color = SecondaryText, fontSize = 9.sp)
+
+                            Text(
+                                "Weather code: ${data.weather_code}",
+                                color = SecondaryText,
+                                fontSize = 10.sp
+                            )
+
+                            Text(
+                                "Observed ${data.observed_at} • Source: ${data.source}",
+                                color = SecondaryText,
+                                fontSize = 9.sp
+                            )
                         }
-                        else -> Text(error ?: "No weather data available.", color = Color(0xFFFFD17A), fontSize = 12.sp)
+
+                        else -> {
+                            Text(
+                                error ?: "No weather data available.",
+                                color = Color(0xFFFFD17A),
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
 
-            WeatherSection("Farm weather guidance", "Current observations help with planning, but they do not establish conditions across every field. Check local conditions before weather-sensitive work.")
-            WeatherSection("Forecast", "A reliable hourly and seven-day forecast is not yet exposed by the current backend endpoint. Forecast cards will appear once that endpoint is implemented; no forecast values are fabricated.")
-            WeatherSection("Agri-climate metrics", "Soil moisture, evapotranspiration, dew point and UV index require additional verified data sources. They are not inferred from the current weather observation.")
-            if (error != null) Text(error!!, color = Color(0xFFFFC17A), fontSize = 11.sp)
+            // FARM WEATHER GUIDANCE
+            WeatherSection(
+                title = "Farm weather guidance",
+                body = "Current observations help with planning, but they do not establish conditions across every field. Check local conditions before weather-sensitive work."
+            )
+
+            // FORECAST
+            WeatherSection(
+                title = "Forecast",
+                body = "A reliable hourly and seven-day forecast is not yet exposed by the current backend endpoint. Forecast cards will appear once that endpoint is implemented. No forecast values are fabricated."
+            )
+
+            // AGRICULTURAL CLIMATE
+            WeatherSection(
+                title = "Agri-climate metrics",
+                body = "Soil moisture, evapotranspiration, dew point and UV index require additional verified data sources. They are not inferred from the current weather observation."
+            )
+
+            if (error != null) {
+                Text(
+                    error!!,
+                    color = Color(0xFFFFC17A),
+                    fontSize = 11.sp
+                )
+            }
+
             Spacer(Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun MetricPill(label: String, value: String) {
-    Column(Modifier.width(104.dp).background(Color(0x552B513A), RoundedCornerShape(9.dp)).padding(8.dp)) {
-        Text(label, color = SecondaryText, fontSize = 9.sp)
-        Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+private fun MetricPill(
+    label: String,
+    value: String
+) {
+    Column(
+        Modifier
+            .width(104.dp)
+            .background(
+                Color(0x552B513A),
+                RoundedCornerShape(9.dp)
+            )
+            .padding(8.dp)
+    ) {
+        Text(
+            label,
+            color = SecondaryText,
+            fontSize = 9.sp
+        )
+
+        Text(
+            value,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @Composable
-private fun WeatherSection(title: String, body: String) {
+private fun WeatherSection(
+    title: String,
+    body: String
+) {
     Column(
-        Modifier.fillMaxWidth().background(Color(0xD9091E13), RoundedCornerShape(17.dp))
-            .border(1.dp, GreenBorder, RoundedCornerShape(17.dp)).padding(14.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Color(0xD9091E13),
+                RoundedCornerShape(17.dp)
+            )
+            .border(
+                1.dp,
+                GreenBorder,
+                RoundedCornerShape(17.dp)
+            )
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(body, color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+        Text(
+            title,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp
+        )
+
+        Text(
+            body,
+            color = SecondaryText,
+            fontSize = 11.sp,
+            lineHeight = 16.sp
+        )
     }
 }
