@@ -1,11 +1,14 @@
 package com.agricultureai.app.ui.screens
 
-import android.Manifest
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,40 +28,46 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import android.content.pm.PackageManager
+import com.agricultureai.app.R
 import com.agricultureai.app.data.*
 import com.agricultureai.app.ui.theme.*
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 
-private data class UiMessage(val text: String, val user: Boolean)
+private data class AssistantMessage(val text: String, val fromUser: Boolean)
 
 @Composable
-fun AssistantScreen() {
+fun AssistantScreen(
+    onOpenWeather: () -> Unit,
+    onOpenVoice: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { ChatRepository(context) }
     val listState = rememberLazyListState()
     val messages = remember {
-        mutableStateListOf<UiMessage>().apply {
-            repository.load().forEach { add(UiMessage(it.content, it.isUser)) }
-            if (isEmpty()) add(UiMessage(
+        mutableStateListOf<AssistantMessage>().apply {
+            repository.load().forEach { add(AssistantMessage(it.content, it.isUser)) }
+            if (isEmpty()) add(AssistantMessage(
                 "Hello! I'm Agriculture AI. Tell me about your farm, crop or livestock challenge and we'll work through it together.",
                 false
             ))
         }
     }
-
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Agricultural intelligence ready") }
+    var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var attachedName by remember { mutableStateOf<String?>(null) }
+    var scanActive by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var showExpert by remember { mutableStateOf(false) }
@@ -66,33 +75,30 @@ fun AssistantScreen() {
     var showCalculator by remember { mutableStateOf(false) }
 
     fun persist() {
-        repository.save(messages.map { SavedChatMessage(it.text, it.user) })
+        repository.save(messages.map { SavedChatMessage(it.text, it.fromUser) })
     }
 
-    fun send(questionRaw: String = input) {
-        val question = questionRaw.trim()
+    fun send(raw: String = input) {
+        val question = raw.trim()
         if (question.length < 2 || busy) return
         val history = messages.takeLast(12).map {
-            ChatTurn(if (it.user) "user" else "assistant", it.text.take(4000))
+            ChatTurn(if (it.fromUser) "user" else "assistant", it.text.take(4000))
         }
-        messages.add(UiMessage(question, true))
+        messages.add(AssistantMessage(question, true))
         input = ""
         persist()
         busy = true
-        status = "Thinking…"
+        status = "Thinking through your question…"
         scope.launch {
             try {
-                val result = ApiProvider.assistant.chat(
-                    ChatRequest(message = question, history = history)
-                )
-                messages.add(UiMessage(
-                    result.answer + if (result.disclaimer.isNotBlank()) "\n\n${result.disclaimer}" else "",
-                    false
-                ))
+                val result = ApiProvider.assistant.chat(ChatRequest(message = question, history = history))
+                val answer = result.answer +
+                    if (result.disclaimer.isNotBlank()) "\n\n${result.disclaimer}" else ""
+                messages.add(AssistantMessage(answer, false))
                 status = if (result.mode == "live-model") "Connected • Live agricultural AI" else result.mode
             } catch (_: Exception) {
-                messages.add(UiMessage(
-                    "I couldn't reach the assistant service. Check your connection and try again. If the issue continues, the backend may be unavailable.",
+                messages.add(AssistantMessage(
+                    "I couldn't reach the assistant service just now. Please check your connection and try again. If the problem continues, the service may be unavailable.",
                     false
                 ))
                 status = "Assistant service unavailable"
@@ -107,83 +113,93 @@ fun AssistantScreen() {
         if (uri != null && !busy) {
             scope.launch {
                 busy = true
-                status = "Analysing image…"
+                scanActive = true
+                status = "Scanning the image…"
                 try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    require(mime in listOf("image/jpeg", "image/png", "image/webp")) {
+                        "Choose a JPEG, PNG or WebP image."
+                    }
                     val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
                         val output = ByteArrayOutputStream()
                         stream.copyTo(output)
                         output.toByteArray()
-                    } ?: throw IllegalStateException("Unable to read selected image.")
-                    require(bytes.size <= 8 * 1024 * 1024) { "Please select an image smaller than 8 MB." }
-                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                    require(mime in listOf("image/jpeg", "image/png", "image/webp")) {
-                        "Please select a JPEG, PNG or WebP image."
-                    }
+                    } ?: error("The selected image could not be opened.")
+                    require(bytes.size <= 8 * 1024 * 1024) { "Please choose an image smaller than 8 MB." }
+
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("This image format couldn't be previewed.")
+                    attachedBitmap = bitmap
+                    attachedName = "Image attached for analysis"
+                    messages.add(AssistantMessage("Please assess this agricultural image. Identify visible observations, possible explanations and sensible next steps. Do not claim a confirmed diagnosis.", true))
+                    persist()
+
                     val response = ApiProvider.assistant.analyseImage(
                         ImageAnalysisRequest(
                             image_base64 = Base64.encodeToString(bytes, Base64.NO_WRAP),
                             mime_type = mime,
-                            question = "Describe visible agricultural observations, possible explanations and sensible next steps. Do not claim a confirmed diagnosis."
+                            question = "Analyse this agricultural image. Describe visible observations, possible explanations, what additional information is needed, and safe practical next steps. Do not claim a confirmed diagnosis."
                         )
                     )
-                    messages.add(UiMessage("Image assessment:\n${response.answer}\n\n${response.disclaimer}", false))
+                    messages.add(AssistantMessage(
+                        response.answer + if (response.disclaimer.isNotBlank()) "\n\n${response.disclaimer}" else "",
+                        false
+                    ))
+                    status = "Image assessment complete"
                 } catch (e: Exception) {
-                    messages.add(UiMessage("Image analysis could not be completed: ${e.message ?: "service unavailable"}", false))
+                    messages.add(AssistantMessage(
+                        "I couldn't complete the image assessment: ${e.message ?: "the analysis service is unavailable"}. You can still describe what you see and ask for help.",
+                        false
+                    ))
+                    status = "Image analysis unavailable"
                 } finally {
-                    persist()
+                    scanActive = false
                     busy = false
-                    status = "Agricultural intelligence ready"
+                    persist()
                 }
             }
         }
-    }
-
-    var voiceAssistant by remember { mutableStateOf<VoiceAssistant?>(null) }
-    DisposableEffect(context) {
-        voiceAssistant = VoiceAssistant(
-            context,
-            onResult = { spoken -> input = spoken },
-            onState = { state -> status = state }
-        )
-        onDispose {
-            voiceAssistant?.release()
-            voiceAssistant = null
-        }
-    }
-
-    val voicePermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) voiceAssistant?.startListening()
-        else status = "Microphone permission was not granted"
     }
 
     LaunchedEffect(messages.size, busy) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF020B07))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF020A06))) {
+        Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ai_assistant_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xB9000905), Color(0xD9000B07), Color(0xF2000805)))
+        ))
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxSize().padding(horizontal = 11.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(Color(0xB50A261A))
+                    Modifier.size(45.dp).clip(CircleShape).background(Color(0xB50A261A))
                         .border(1.dp, NeonGreen, CircleShape),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Default.Spa, null, tint = NeonGreen, modifier = Modifier.size(31.dp)) }
-                Spacer(Modifier.width(10.dp))
+                ) { Icon(Icons.Default.Spa, null, tint = NeonGreen, modifier = Modifier.size(29.dp)) }
+                Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("AGRICULTURE AI", color = PrimaryText, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Text("AGRICULTURE AI", color = PrimaryText, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     Text("Your Intelligent Agricultural Companion", color = SecondaryText, fontSize = 9.sp)
                     Text(status, color = NeonGreen, fontSize = 9.sp, maxLines = 1)
                 }
+                IconButton(onClick = onOpenVoice) { Icon(Icons.Default.Mic, "Open Voice Assistant", tint = NeonGreen) }
                 IconButton(onClick = {
                     messages.clear()
-                    messages.add(UiMessage("Hello! What would you like help with on your farm today?", false))
+                    messages.add(AssistantMessage("Hello! What would you like help with on your farm today?", false))
+                    attachedBitmap = null
+                    attachedName = null
+                    repository.clear()
                     persist()
-                }) { Icon(Icons.Default.DeleteOutline, "Clear conversation", tint = Color(0xFFFFC83D)) }
+                }) { Icon(Icons.Default.DeleteOutline, "Clear conversation", tint = Gold) }
             }
 
             LazyColumn(
@@ -194,166 +210,178 @@ fun AssistantScreen() {
             ) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
                             .background(Color(0xD9163020))
-                            .border(1.dp, NeonGreen.copy(.55f), RoundedCornerShape(18.dp))
-                            .padding(14.dp)
+                            .border(1.dp, NeonGreen.copy(.5f), RoundedCornerShape(17.dp)).padding(13.dp)
                     ) {
-                        Text("YOUR FARMING COMPANION", color = Color(0xFFFFC83D), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("Hello, Farmer! 🌱", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Ask about crops, animals, soil, weather, farm business and more.", color = Color.White, fontSize = 12.sp)
+                        Text("YOUR FARMING COMPANION", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("Hello, Farmer! 🌱", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Ask about crops, animals, soil, weather and farm business.", color = Color.White, fontSize = 11.sp)
                     }
                 }
                 items(messages) { message ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (message.user) Arrangement.End else Arrangement.Start
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
                         Text(
                             message.text,
                             color = Color.White,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            modifier = Modifier.widthIn(max = 330.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (message.user) Color(0xE6103A21) else Color(0xE6091B12))
-                                .border(1.dp, if (message.user) NeonGreen else Color(0x9951A875), RoundedCornerShape(16.dp))
-                                .padding(12.dp)
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.widthIn(max = 335.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(if (message.fromUser) Color(0xE6103A21) else Color(0xE6091B12))
+                                .border(1.dp, if (message.fromUser) NeonGreen else Color(0x9951A875), RoundedCornerShape(15.dp))
+                                .padding(11.dp)
                         )
                     }
                 }
+                if (attachedBitmap != null) {
+                    item {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                            Text(attachedName ?: "Attached image", color = NeonGreen, fontSize = 10.sp)
+                            Box(
+                                Modifier.widthIn(max = 280.dp).heightIn(max = 230.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .border(1.dp, NeonGreen, RoundedCornerShape(15.dp))
+                            ) {
+                                Image(
+                                    bitmap = attachedBitmap!!.asImageBitmap(),
+                                    contentDescription = "Selected agricultural image",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp)
+                                )
+                                if (scanActive) ScanOverlay()
+                            }
+                        }
+                    }
+                }
                 if (busy) item {
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = NeonGreen)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(17.dp), color = NeonGreen, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (scanActive) "Examining the selected image…" else "Preparing your response…", color = NeonGreen, fontSize = 10.sp)
+                    }
                 }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FeatureChip("Full Guide", Icons.Default.MenuBook, Modifier.weight(1f)) { showGuide = true }
-                FeatureChip("Scan Plant", Icons.Default.CameraAlt, Modifier.weight(1f)) { imagePicker.launch("image/*") }
-                FeatureChip("Weather", Icons.Default.WbCloudy, Modifier.weight(1f)) {
-                    send("Help me interpret weather information for farm planning. Do not invent live weather observations.")
-                }
-                FeatureChip("More", Icons.Default.ExpandMore, Modifier.weight(.7f)) { showMore = !showMore }
+                AssistantChip("Full Guide", Icons.Default.MenuBook, Modifier.weight(1f)) { showGuide = true }
+                AssistantChip("Scan Plant", Icons.Default.CameraAlt, Modifier.weight(1f)) { imagePicker.launch("image/*") }
+                AssistantChip("Weather", Icons.Default.WbCloudy, Modifier.weight(1f), onOpenWeather)
+                AssistantChip("More", Icons.Default.ExpandMore, Modifier.weight(.65f)) { showMore = !showMore }
             }
-
             if (showMore) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    FeatureChip("Image", Icons.Default.Image, Modifier.weight(1f)) { imagePicker.launch("image/*") }
-                    FeatureChip("Voice", Icons.Default.Mic, Modifier.weight(1f)) {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) voiceAssistant?.startListening()
-                        else voicePermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                    FeatureChip("Expert", Icons.Default.Psychology, Modifier.weight(1f)) { showExpert = true }
-                    FeatureChip("Smart", Icons.Default.AutoAwesome, Modifier.weight(1f)) { showRecommendations = true }
+                    AssistantChip("Attach", Icons.Default.AttachFile, Modifier.weight(1f)) { imagePicker.launch("image/*") }
+                    AssistantChip("Voice", Icons.Default.Mic, Modifier.weight(1f), onOpenVoice)
+                    AssistantChip("Expert", Icons.Default.Psychology, Modifier.weight(1f)) { showExpert = true }
+                    AssistantChip("Smart", Icons.Default.AutoAwesome, Modifier.weight(1f)) { showRecommendations = true }
                 }
             }
 
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                    .background(Color(0xE908170F)).border(1.5.dp, NeonGreen, RoundedCornerShape(30.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp))
+                    .background(Color(0xF008170F)).border(1.4.dp, NeonGreen, RoundedCornerShape(27.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                IconButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
+                    Icon(Icons.Default.AttachFile, "Attach image", tint = NeonGreen)
+                }
+                androidx.compose.foundation.text.BasicTextField(
                     value = input,
                     onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                     enabled = !busy,
-                    placeholder = { Text("Ask Agriculture AI…", color = SecondaryText, fontSize = 12.sp) },
                     singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        cursorColor = NeonGreen,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    )
+                    decorationBox = { inner ->
+                        Box {
+                            if (input.isBlank()) Text("Ask Agriculture AI…", color = SecondaryText, fontSize = 12.sp)
+                            inner()
+                        }
+                    }
                 )
-                IconButton(
-                    onClick = { send() },
-                    enabled = !busy && input.isNotBlank()
-                ) { Icon(Icons.Default.Send, "Send", tint = NeonGreen) }
+                IconButton(onClick = { send() }, enabled = !busy && input.isNotBlank()) {
+                    Icon(Icons.Default.Send, "Send", tint = NeonGreen)
+                }
             }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FeatureChip("Expert Advice", Icons.Default.Psychology, Modifier.weight(1f)) { showExpert = true }
-                FeatureChip("Recommendations", Icons.Default.TrendingUp, Modifier.weight(1f)) { showRecommendations = true }
-                FeatureChip("Calculator", Icons.Default.Calculate, Modifier.weight(1f)) { showCalculator = true }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AssistantChip("Expert Advice", Icons.Default.Psychology, Modifier.weight(1f)) { showExpert = true }
+                AssistantChip("Recommendations", Icons.Default.TrendingUp, Modifier.weight(1f)) { showRecommendations = true }
+                AssistantChip("Calculator", Icons.Default.Calculate, Modifier.weight(1f)) { showCalculator = true }
             }
         }
     }
 
-    if (showGuide) FeaturePromptDialog(
-        "Full Agricultural Guide",
-        "Tell me which farming area you want a guide for.",
-        onClose = { showGuide = false },
-        onSubmit = { showGuide = false; send("Give me a detailed, practical agricultural guide. Ask which crop, livestock or farming area I want to focus on.") }
-    )
-    if (showExpert) FeaturePromptDialog(
-        "Expert Advice",
-        "Describe your farming challenge. The assistant will ask for missing details.",
-        onClose = { showExpert = false },
-        onSubmit = { showExpert = false; send("Act as an experienced agricultural extension specialist. Help me investigate my farming challenge, explain your reasoning and give practical next steps.") }
-    )
-    if (showRecommendations) FeaturePromptDialog(
-        "Smart Recommendations",
-        "Recommendations work best with your location, farm size, activities and goals.",
-        onClose = { showRecommendations = false },
-        onSubmit = { showRecommendations = false; send("Help me create practical farm recommendations. First ask for my location, farm size, current farm activities and goals.") }
-    )
-    if (showCalculator) FeaturePromptDialog(
-        "Farm Calculator",
-        "Choose what you need to calculate and provide the measurements.",
-        onClose = { showCalculator = false },
-        onSubmit = { showCalculator = false; send("Help me calculate a farm-related quantity. Ask for the required measurements, show the formula and explain the result.") }
-    )
+    if (showGuide) PromptDialog("Full Agricultural Guide", "Choose a crop, livestock or farming area to receive a structured guide.", { showGuide = false }) {
+        showGuide = false; send("Create a detailed practical agricultural guide. Ask which crop, livestock or farming area I want to focus on.")
+    }
+    if (showExpert) PromptDialog("Expert Advice", "Describe your farming challenge and the assistant will investigate the details with you.", { showExpert = false }) {
+        showExpert = false; send("Help me investigate my farming challenge like an experienced agricultural extension specialist. Explain uncertainties and practical next steps.")
+    }
+    if (showRecommendations) PromptDialog("Smart Recommendations", "Recommendations are better when farm location, scale, activities and goals are known.", { showRecommendations = false }) {
+        showRecommendations = false; send("Help me develop practical farm recommendations. First ask about my location, farm size, current activities and goals.")
+    }
+    if (showCalculator) PromptDialog("Farm Calculator", "Choose a farm calculation and provide the measurements. The assistant will show its formula.", { showCalculator = false }) {
+        showCalculator = false; send("Help me calculate a farm-related quantity. Ask for required measurements, show the formula and explain the result.")
+    }
 }
 
 @Composable
-private fun FeatureChip(
+private fun ScanOverlay() {
+    val transition = rememberInfiniteTransition(label = "scan")
+    val progress by transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Reverse),
+        label = "scanLine"
+    )
+    Box(Modifier.fillMaxSize().background(Color(0x1800FF66))) {
+        Box(
+            Modifier.fillMaxWidth().height(3.dp).align(Alignment.TopCenter)
+                .offset(y = (progress * 205).dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, NeonGreen, Gold, NeonGreen, Color.Transparent)))
+        )
+        Text(
+            "SCANNING IMAGE",
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopCenter).padding(7.dp)
+                .background(Color(0xC9001208), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun AssistantChip(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
     Row(
-        modifier.height(38.dp).clip(RoundedCornerShape(22.dp))
-            .background(Color(0xB8091B12))
-            .border(1.dp, NeonGreen.copy(.65f), RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick).padding(horizontal = 6.dp),
+        modifier.height(36.dp).clip(RoundedCornerShape(22.dp))
+            .background(Color(0xD0091B12)).border(1.dp, NeonGreen.copy(.55f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Icon(icon, null, tint = NeonGreen, modifier = Modifier.size(14.dp))
+        Icon(icon, null, tint = NeonGreen, modifier = Modifier.size(13.dp))
         Spacer(Modifier.width(3.dp))
-        Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = Color.White, fontSize = 8.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun FeaturePromptDialog(
-    title: String,
-    description: String,
-    onClose: () -> Unit,
-    onSubmit: () -> Unit
-) {
+private fun PromptDialog(title: String, body: String, close: () -> Unit, action: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onClose,
+        onDismissRequest = close,
         containerColor = Color(0xFF102218),
-        titleContentColor = Color.White,
-        textContentColor = SecondaryText,
-        title = { Text(title) },
-        text = { Text(description) },
-        confirmButton = {
-            TextButton(onClick = onSubmit) { Text("Open experience", color = NeonGreen) }
-        },
-        dismissButton = {
-            TextButton(onClick = onClose) { Text("Close") }
-        }
+        title = { Text(title, color = Color.White) },
+        text = { Text(body, color = SecondaryText) },
+        confirmButton = { TextButton(onClick = action) { Text("Continue", color = NeonGreen) } },
+        dismissButton = { TextButton(onClick = close) { Text("Close", color = SecondaryText) } }
     )
 }
