@@ -10,31 +10,33 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 class VoiceAssistant(
-    private val context: Context,
+    context: Context,
     private val onResult: (String) -> Unit,
     private val onState: (String) -> Unit
 ) : RecognitionListener, TextToSpeech.OnInitListener {
 
+    private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
-    private var tts: TextToSpeech? = TextToSpeech(context, this)
+    private var tts: TextToSpeech? = TextToSpeech(appContext, this)
     private var ttsReady = false
 
     fun startListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            onState("Speech recognition is not available on this device.")
+        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            onState("Speech recognition isn't available on this device.")
             return
         }
-        stopListening()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(context).also {
-            it.setRecognitionListener(this)
+        stopAndDestroyRecognizer()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(appContext).also { speech ->
+            speech.setRecognitionListener(this)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-KE")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Agriculture AI")
             }
             onState("Listening…")
-            it.startListening(intent)
+            speech.startListening(intent)
         }
     }
 
@@ -43,35 +45,54 @@ class VoiceAssistant(
     }
 
     fun speak(text: String) {
-        if (ttsReady) {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "agri-ai-response")
+        if (ttsReady && text.isNotBlank()) {
+            tts?.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, "agriculture-ai-response")
         }
     }
 
     fun release() {
-        recognizer?.destroy()
-        recognizer = null
+        stopAndDestroyRecognizer()
         tts?.stop()
         tts?.shutdown()
         tts = null
     }
 
+    private fun stopAndDestroyRecognizer() {
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+    }
+
     override fun onInit(status: Int) {
         ttsReady = status == TextToSpeech.SUCCESS
-        if (ttsReady) tts?.language = Locale("en", "KE")
+        if (ttsReady) {
+            val result = tts?.setLanguage(Locale("en", "KE"))
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.language = Locale.ENGLISH
+            }
+        }
     }
 
     override fun onReadyForSpeech(params: Bundle?) { onState("Listening…") }
-    override fun onBeginningOfSpeech() { onState("Listening…") }
+    override fun onBeginningOfSpeech() { onState("I'm listening…") }
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
-    override fun onEndOfSpeech() { onState("Processing speech…") }
-    override fun onError(error: Int) { onState("Voice input ended. Try again.") }
+    override fun onEndOfSpeech() { onState("Understanding your request…") }
+    override fun onError(error: Int) {
+        onState(when (error) {
+            SpeechRecognizer.ERROR_NO_MATCH -> "I didn't catch that. Please try again."
+            SpeechRecognizer.ERROR_NETWORK -> "Speech service needs a connection."
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required."
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn't hear anything. Try again."
+            else -> "Voice input stopped. Tap the microphone to retry."
+        })
+    }
     override fun onResults(results: Bundle?) {
-        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             ?.firstOrNull().orEmpty()
-        if (spoken.isNotBlank()) onResult(spoken)
-        onState("Voice assistant ready")
+        if (text.isNotBlank()) onResult(text)
+        onState(if (text.isBlank()) "Ready when you are" else "Request captured")
     }
     override fun onPartialResults(partialResults: Bundle?) {}
     override fun onEvent(eventType: Int, params: Bundle?) {}
