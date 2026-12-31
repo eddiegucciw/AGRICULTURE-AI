@@ -8,17 +8,17 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
 
-data class ChatTurn(
-    val role: String,
-    val content: String
-)
+data class ChatTurn(val role: String, val content: String)
 
 data class ChatRequest(
     val message: String,
     val countryCode: String = "KE",
     val locale: String = "en-KE",
     val currency: String = "KES",
-    val history: List<ChatTurn> = emptyList()
+    val history: List<ChatTurn> = emptyList(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val location: String? = null
 )
 
 data class ChatResponse(
@@ -45,12 +45,21 @@ data class MarketStatusResponse(
     val message: String
 )
 
-interface AssistantApi {
+data class ImageAnalysisRequest(
+    val image_base64: String,
+    val mime_type: String,
+    val question: String = "Assess this agricultural image carefully."
+)
 
+data class ImageAnalysisResponse(
+    val answer: String,
+    val mode: String,
+    val disclaimer: String
+)
+
+interface AssistantApi {
     @POST("v1/chat")
-    suspend fun chat(
-        @Body request: ChatRequest
-    ): ChatResponse
+    suspend fun chat(@Body request: ChatRequest): ChatResponse
 
     @GET("v1/weather")
     suspend fun weather(
@@ -61,10 +70,12 @@ interface AssistantApi {
 
     @GET("v1/markets")
     suspend fun markets(): MarketStatusResponse
+
+    @POST("v1/image-analysis")
+    suspend fun analyseImage(@Body request: ImageAnalysisRequest): ImageAnalysisResponse
 }
 
 object ApiProvider {
-
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BuildConfig.API_BASE_URL)
